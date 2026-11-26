@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     p_chan = sub.add_parser("resolve-channel", help="descobre o ID da playlist de lives de um @handle")
     p_chan.add_argument("handle")
-    sub.add_parser("auth-youtube", help="faz o login OAuth e salva o token")
+    sub.add_parser("auth-youtube", aliases=["youtube-auth"], help="faz o login OAuth e salva o token")
     args = parser.parse_args(argv)
 
     settings = Settings()
@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> None:
         channel_id, name = VideoDownloader(settings.work_dir).resolve_channel_id(args.handle)
         print(f"{live_playlist_id(channel_id)}  # lives de {name}")
         return
-    if args.command == "auth-youtube":
+    if args.command in {"auth-youtube", "youtube-auth"}:
         from .publishing.youtube import load_credentials
 
         load_credentials(settings.youtube_client_secrets_file, settings.youtube_token_file)

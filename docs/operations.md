@@ -22,7 +22,7 @@ python -m castclipes run                        # uma verificação dos feeds
 python -m castclipes watch                      # loop contínuo (POLL_INTERVAL_SECONDS)
 python -m castclipes process <url-ou-id>        # um vídeo específico (ignora regras de live)
 python -m castclipes process <url-ou-id> --format short   # só shorts (long | short | both)
-python -m castclipes auth-youtube               # login OAuth (PUBLISH_MODE=youtube)
+python -m castclipes youtube-auth               # login OAuth (PUBLISH_MODE=youtube)
 ```
 
 O script instalado também responde como `castclipes`.

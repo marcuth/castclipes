@@ -29,7 +29,7 @@ Esta pasta explica como a aplicação funciona por dentro, um domínio por arqui
 
 ```
 src/castclipes/
-  cli.py, __main__.py        comandos (run, watch, process, resolve-channel, auth-youtube)
+  cli.py, __main__.py        comandos (run, watch, process, resolve-channel, youtube-auth)
   config.py                  Settings (pydantic-settings, lê o .env)
   container.py               composition root: monta o Pipeline
   pipeline.py                orquestra todas as etapas

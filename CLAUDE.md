@@ -15,7 +15,7 @@ pip install -e .[dev]                     # Whisper local é opcional: .[whisper
 .venv\Scripts\python -m pytest -q         # todos os testes
 .venv\Scripts\python -m pytest tests/test_pipeline.py::test_happy_path_publishes_once -q   # um teste
 .venv\Scripts\python -m ruff check src tests --fix   # lint (o CI roda `ruff check` + `pytest -q`)
-python -m castclipes run | watch | process <url> [--format long|short|both] | resolve-channel @handle | auth-youtube
+python -m castclipes run | watch | process <url> [--format long|short|both] | resolve-channel @handle | youtube-auth
 ```
 
 Não há formatador configurado (só `ruff check`). Os testes não precisam de rede nem chave de IA; os de render usam o ffmpeg do `imageio-ffmpeg` (e são pulados se ele não rodar) e trocam `analyze_framing` por um plano sintético para não baixar o modelo do MediaPipe.
