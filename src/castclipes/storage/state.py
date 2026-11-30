@@ -133,10 +133,11 @@ class StateStore:
         ).fetchall()
         return [CrosspostJob(*row) for row in rows]
 
-    def finish_crosspost(self, job_id: int, url: str) -> None:
+    def finish_crosspost(self, job_id: int, url: str, media_id: str | None = None) -> None:
         self._db.execute(
-            "UPDATE crossposts SET status='done', url=?, error=NULL, updated_at=? WHERE id=?",
-            (url, self._now(), job_id),
+            "UPDATE crossposts SET status='done', url=?, error=NULL, "
+            "payload=json_set(payload,'$.published_id',?), updated_at=? WHERE id=?",
+            (url, media_id, self._now(), job_id),
         )
         self._db.commit()
 
@@ -153,6 +154,13 @@ class StateStore:
             ),
         )
         self._db.commit()
+
+    def instagram_media(self, source_id: str, fmt: str, start: float, end: float):
+        return self._db.execute(
+            "SELECT status,json_extract(payload,'$.published_id') FROM crossposts "
+            "WHERE network='instagram' AND source_id=? AND format=? AND start=? AND end=?",
+            (source_id, fmt, start, end),
+        ).fetchone()
 
     def crosspost_urls(self, source_id: str, fmt: str, start: float, end: float) -> dict[str, str]:
         rows = self._db.execute(

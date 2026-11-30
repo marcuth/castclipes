@@ -81,11 +81,11 @@ Fila cheia faz o pipeline parar **sem marcar o vídeo**, e ele retoma quando um 
 |---|---|---|
 | Facebook | long = vídeo da Página; short = Reel | `/{page}/videos` em partes (com a thumbnail) e `/{page}/video_reels` |
 | Instagram | **só shorts**, como Reel | container `REELS` com upload resumível, espera `FINISHED`, `media_publish` |
-| Threads | post de **texto com o link do YouTube** | `media_type=TEXT` + `link_attachment` |
+| Threads | vídeo nativo de até 5 minutos | `media_type=VIDEO` + `video_url`, espera `FINISHED` |
 
-Por que o Threads é só link: a API dele só recebe vídeo por **URL pública**, e os cortes ficam em disco. Por que o Instagram é só short: a API de conteúdo recebe Reels, não os cortes longos.
+O Threads busca o MP4 por HTTPS. Por padrão, a fila espera o Reel do mesmo short no Instagram e consulta sua URL de mídia logo antes do envio. Para usar o Threads sem o Instagram, configure `THREADS_MEDIA_BASE_URL` com a URL HTTPS que serve os MP4 de `data/clips`, com a mesma estrutura de arquivos. Cortes acima de 5 minutos ficam fora da fila do Threads. Por que o Instagram é só short: a API de conteúdo recebe Reels, não os cortes longos.
 
-**Fila de postagem.** O Facebook agenda sozinho (`scheduled_publish_time`), então recebe o horário da fila já no envio. Instagram e Threads **não agendam**: o registro fica esperando e sai quando o horário chega (o Threads com 5 min de folga, para o vídeo do YouTube já estar público). A espera acontece no processo `watch`: se ele estiver desligado no horário, o envio sai na próxima vez que rodar.
+**Fila de postagem.** O Facebook agenda sozinho (`scheduled_publish_time`), então recebe o horário da fila já no envio. Instagram e Threads **não agendam**: o registro fica esperando e sai quando o horário chega. A espera acontece no processo `watch`: se ele estiver desligado no horário, o envio sai na próxima vez que rodar.
 
 **Falhas.** Erro de rede/5xx é repetido na hora (3 vezes); se a rede continuar falhando, o registro é reagendado (`CROSSPOST_RETRY_MINUTES` × nº da tentativa) até `CROSSPOST_MAX_ATTEMPTS`, depois fica `failed` (veja `error` na tabela `crossposts`). Falha numa rede extra **nunca** reenvia o corte ao YouTube nem derruba o pipeline. Limite conhecido: se o Instagram publicar mas a resposta se perder, a retentativa pode duplicar o Reel.
 

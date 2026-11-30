@@ -101,6 +101,10 @@ class CrosspostQueue:
         for name, network in self._networks.items():
             if c.format not in network.supports:
                 continue
+            limit = getattr(network, "max_duration_seconds", None)
+            if limit is not None and clip.duration_seconds > limit:
+                logger.info("Corte excede o limite de %s segundos de %s", limit, name)
+                continue
             due = self._now()
             if publish_at is not None and not network.native_schedule:
                 due = publish_at + getattr(network, "schedule_delay", timedelta(0))
@@ -122,7 +126,8 @@ class CrosspostQueue:
                     maintain()
                 except Exception:
                     logger.exception("Falha ao renovar credenciais de %s", name)
-        for job in self._store.due_crossposts(self._now()):
+        jobs = self._store.due_crossposts(self._now())
+        for job in sorted(jobs, key=lambda job: job.network == "threads"):
             sent += self._run(job)
         return sent
 
@@ -141,6 +146,13 @@ class CrosspostQueue:
                     publish_at = None  # horário já passou ou está perto demais: publica agora
             else:
                 publish_at = None
+            if getattr(network, "requires_instagram", False):
+                c = clip.candidate
+                media = self._store.instagram_media(job.source_id, job.format, c.start, c.end)
+                if media and media[0] == "pending" and "instagram" in self._networks:
+                    return 0
+                if media and media[1]:
+                    clip.extra["instagram_media_id"] = media[1]
             result = network.publish(clip, publish_at=publish_at)
         except Exception as exc:
             attempts = job.attempts + 1
@@ -153,6 +165,6 @@ class CrosspostQueue:
                 "; desisti" if give_up else f"; nova tentativa às {retry_at:%H:%M}",
             )
             return 0
-        self._store.finish_crosspost(job.id, result.url or result.video_id or "")
+        self._store.finish_crosspost(job.id, result.url or result.video_id or "", result.video_id)
         logger.info("Publicado em %s: %s", job.network, result.url)
         return 1

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import Protocol
+
+import numpy as np
 
 from ..config import Settings
 from ..editing.silence import ffmpeg_exe
@@ -61,71 +62,46 @@ class WhisperWordAligner:
         self._model = None
 
     def align(self, source: Path, candidate: ClipCandidate, transcript: Transcript) -> list[Word]:
-        from faster_whisper import WhisperModel  # ImportError tratado por quem chama
+        from faster_whisper import WhisperModel
 
         if self._model is None:
             self._model = WhisperModel(
                 self._model_name, device=self._device, compute_type=self._compute_type
             )
-        with tempfile.TemporaryDirectory() as tmp:
-            audio = Path(tmp) / "clip.wav"
-            _extract_audio(source, candidate.start, candidate.end, audio)
-            segments, _ = self._model.transcribe(
-                str(audio), language=self._language, beam_size=1, vad_filter=True,
-                word_timestamps=True,
-            )
-            return [
-                Word(w.start, w.end, w.word.strip())
-                for seg in segments for w in (seg.words or []) if w.word.strip()
-            ]
+        audio = _extract_audio(source, candidate.start, candidate.end)
+        segments, _ = self._model.transcribe(
+            audio, language=self._language, beam_size=5, vad_filter=True,
+            word_timestamps=True,
+        )
+        words = [
+            Word(w.start, w.end, w.word.strip())
+            for seg in segments for w in (seg.words or []) if w.word.strip()
+        ]
+        if not words:
+            raise RuntimeError("Whisper não identificou palavras no áudio do short")
+        logger.info("Short retranscrito pelo áudio: %d palavras", len(words))
+        return words
 
 
-class FallbackWordAligner:
-    """Tenta os alinhadores em ordem; o primeiro que devolver palavras vence."""
-
-    def __init__(self, *aligners: WordAligner) -> None:
-        self._aligners = aligners
-
-    def align(self, source: Path, candidate: ClipCandidate, transcript: Transcript) -> list[Word]:
-        for aligner in self._aligners:
-            try:
-                words = aligner.align(source, candidate, transcript)
-            except ImportError:
-                logger.warning(
-                    "faster-whisper não instalado; legendas com tempo estimado "
-                    "(pip install -e .[whisper] para o tempo exato)"
-                )
-                continue
-            except Exception:
-                logger.exception("%s falhou; tentando o próximo alinhador", type(aligner).__name__)
-                continue
-            if words:
-                return words
-        return []
-
-
-def _extract_audio(source: Path, start: float, end: float, out: Path) -> None:
+def _extract_audio(source: Path, start: float, end: float) -> np.ndarray:
     cmd = [
-        ffmpeg_exe(), "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(source),
-        "-vn", "-ac", "1", "-ar", "16000", str(out),
+        ffmpeg_exe(), "-nostdin", "-hide_banner", "-loglevel", "error",
+        "-ss", f"{start:.3f}", "-i", str(source), "-t", f"{end - start:.3f}",
+        "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1",
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", check=False)
-    if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg falhou ao extrair áudio:\n{proc.stderr[-500:]}")
+    proc = subprocess.run(cmd, capture_output=True, check=False)
+    if proc.returncode:
+        reason = proc.stderr.decode("utf-8", errors="replace")
+        raise RuntimeError(f"ffmpeg falhou ao extrair áudio: {reason[-500:]}")
+    if not proc.stdout:
+        raise RuntimeError("Áudio do short vazio")
+    return np.frombuffer(proc.stdout, dtype="<f4")
 
 
 def create_word_aligner(settings: Settings) -> WordAligner:
-    """Simple Factory conforme SHORT_CAPTIONS_WHISPER."""
-    estimated = TranscriptWordAligner()
     if not settings.short_captions_whisper:
-        return estimated
+        return TranscriptWordAligner()
     language = settings.transcript_languages[0] if settings.transcript_languages else "pt"
-    return FallbackWordAligner(
-        WhisperWordAligner(
-            settings.whisper_model, settings.whisper_device, settings.whisper_compute_type,
-            language,
-        ),
-        estimated,
+    return WhisperWordAligner(
+        settings.whisper_model, settings.whisper_device, settings.whisper_compute_type, language
     )

@@ -25,8 +25,17 @@ class VideoDownloader:
 
     def enrich(self, video: SourceVideo) -> SourceVideo:
         """Completa duração, descrição e estado de live (o RSS não traz duração)."""
-        with self._ydl({"skip_download": True}) as ydl:
-            info = ydl.extract_info(video.url, download=False)
+        try:
+            with self._ydl({"skip_download": True}) as ydl:
+                info = ydl.extract_info(video.url, download=False)
+        except Exception as exc:
+            # O RSS de lives também pode listar transmissões futuras. O YouTube
+            # não fornece formatos para elas e o yt-dlp lança DownloadError antes
+            # de devolver os metadados; trate como item aguardando, não como falha.
+            if "This live event will begin in" not in str(exc):
+                raise
+            logger.info("Live agendada; aguardando início: %s", video.id)
+            return replace(video, live_status="is_upcoming")
         stamp = info.get("release_timestamp") or info.get("timestamp")
         return replace(
             video,

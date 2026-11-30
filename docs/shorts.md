@@ -41,9 +41,9 @@ Duas etapas independentes:
 | Implementação | Como | Quando |
 |---|---|---|
 | `WhisperWordAligner` | Re-transcreve só o áudio do corte com faster-whisper (`word_timestamps`) | `SHORT_CAPTIONS_WHISPER=true` e o extra `.[whisper]` instalado |
-| `TranscriptWordAligner` | Distribui o tempo de cada segmento da transcrição entre as palavras, proporcional ao tamanho | Reserva automática; é impreciso com a legenda automática do YouTube |
+| `TranscriptWordAligner` | Distribui o tempo de cada segmento da transcrição entre as palavras, proporcional ao tamanho | Apenas com `SHORT_CAPTIONS_WHISPER=false` |
 
-`FallbackWordAligner` tenta o Whisper e cai para a estimativa se faltar o pacote, houver erro ou nenhuma palavra.
+Com Whisper ativado, erro ou ausência de palavras interrompe o short antes do render e da publicação.
 
 **2. Remotion** (`captions/remotion.py` + projeto `remotion/`): as palavras viram páginas de até 2 palavras (Poppins 800 em caixa alta, contorno preto); a palavra falada acende na cor de destaque (`SHORT_CAPTION_HIGHLIGHT`) com *pop*, e cada página entra com *spring*. O tamanho da fonte é ajustado para a página caber na tela. O Remotion renderiza um WebM transparente (VP8 + alfa) com a duração do short, e o ffmpeg o sobrepõe (decoder `libvpx` explícito: o vp8 nativo descarta o alfa). Durante o split-screen a legenda vai para o centro, sobre a divisória; fora dele fica a `SHORT_CAPTION_MARGIN_V` px da base. Exige Node/npm (a 1ª execução faz `npm install` em `remotion/`); se o Remotion falhar, o short falha (não há legenda alternativa).
 

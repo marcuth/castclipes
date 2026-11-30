@@ -89,7 +89,9 @@ def test_instagram_processing_error_raises(tmp_path):
 
 
 # ---------- Threads ----------
-def test_threads_posts_text_with_youtube_link(tmp_path):
+def test_threads_posts_native_video(tmp_path):
+    media = "https://media.example/clip.mp4"
+    statuses = iter(["IN_PROGRESS", "FINISHED", "ERROR"])
     calls = []
 
     def handler(request):
@@ -99,26 +101,36 @@ def test_threads_posts_text_with_youtube_link(tmp_path):
             assert request.url.params["grant_type"] == "th_refresh_token"
             assert request.url.params["access_token"] == "TT"
             return httpx.Response(200, json={"access_token": "TT2", "expires_in": 5184000})
+        if url.endswith("/12345"):
+            assert request.url.params["access_token"] == "PT"
+            return httpx.Response(200, json={"media_url": media})
+        if url.endswith("/CR"):
+            return httpx.Response(200, json={"status": next(statuses)})
         if request.method == "GET":
             return httpx.Response(200, json={"permalink": "https://threads.net/@x/post/1"})
         if url.endswith("/th1/threads"):
             data = body(request)
-            assert data["media_type"] == "TEXT" and data["text"] == "Título"
-            assert data["link_attachment"] == "https://youtu.be/yt1"
+            assert data["media_type"] == "VIDEO" and data["text"] == "Título"
+            assert data["video_url"] == media and "link_attachment" not in data
             assert data["access_token"] == "TT2"
             return httpx.Response(200, json={"id": "CR"})
         assert body(request)["creation_id"] == "CR"
         return httpx.Response(200, json={"id": "P1"})
 
     clip = make_clip(tmp_path)
-    clip.extra["youtube_url"] = "https://youtu.be/yt1"
+    clip.extra["instagram_media_id"] = "12345"
     pub = ThreadsPublisher(
         Settings(**CREDS, data_dir=tmp_path / "data"),
         httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda s: None
     )
     assert pub.publish(clip).url == "https://threads.net/@x/post/1"
-    with pytest.raises(GraphError, match="link do YouTube"):
-        pub.publish(make_clip(tmp_path))
+    assert calls.count("https://graph.threads.net/v1.0/CR") == 2
+    with pytest.raises(GraphError, match="ERROR"):
+        pub.publish(clip)
+    assert sum(url.endswith("/threads_publish") for url in calls) == 1
+    clip.duration_seconds = 301
+    with pytest.raises(GraphError, match="5 minutos"):
+        pub.publish(clip)
 
 
 # ---------- fila ----------
@@ -308,3 +320,17 @@ def test_factory_wiring(store):
         create_publisher(missing, store)
     with pytest.raises(ValueError):
         Settings(_env_file=None, crosspost_networks=["tiktok"])
+
+def test_threads_waits_for_same_reel_after_instagram_retry(tmp_path, store):
+    clock = Clock(T0)
+    primary = Primary(PublishResult("yt", "https://youtu.be/yt"))
+    threads = Net(ALL)
+    threads.requires_instagram = True
+    instagram = Net({ClipFormat.SHORT}, fail=1)
+    q = queue(store, primary, {"threads": threads, "instagram": instagram}, clock, retry_minutes=1)
+    q.publish(make_clip(tmp_path))
+    assert not threads.calls
+    clock.now += timedelta(minutes=1)
+    assert q.flush() == 2
+    assert threads.calls[0][0].extra["instagram_media_id"] == "id"
+    assert len(primary.calls) == 1 and q.flush() == 0

@@ -107,8 +107,8 @@ class Settings(BaseSettings):
     short_captions: bool = True
     """Legenda animada palavra a palavra (Remotion; precisa de Node/npm) nos shorts."""
     short_captions_whisper: bool = True
-    """Re-transcreve cada short com Whisper para ter o tempo exato de cada palavra. Sem o extra
-    `whisper` (ou com False), o tempo das palavras é estimado a partir da legenda do vídeo."""
+    """Re-transcreve cada short com Whisper para ter o tempo exato de cada palavra. Com False,
+    o tempo é estimado pela legenda do vídeo. Com True, falhas interrompem o short."""
     short_caption_highlight: str = "#FFD400"
     """Cor da palavra que está sendo falada."""
     short_caption_margin_v: int = 520
@@ -186,6 +186,7 @@ class Settings(BaseSettings):
     """ID da conta Instagram Business/Creator ligada à Página."""
     instagram_access_token: str = ""
     """Vazio = usa o token da Página do Facebook."""
+    threads_media_base_url: str = ""
     threads_user_id: str = ""
     threads_access_token: str = ""
     """Token inicial do Threads; renovações automáticas ficam em DATA_DIR/threads_token.json."""
@@ -226,6 +227,7 @@ class Settings(BaseSettings):
     @field_validator(
         "source_live_playlist_ids", "transcript_languages", "fixed_tags",
         "fixed_hashtags", "social_links", "publish_slots", "clip_formats",
+        "crosspost_networks",
         mode="before",
     )
     @classmethod

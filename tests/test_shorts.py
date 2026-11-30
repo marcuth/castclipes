@@ -11,8 +11,9 @@ from PIL import Image
 from castclipes.captions import remotion as captions_remotion
 from castclipes.captions.remotion import CaptionError, normalize_words
 from castclipes.captions.words import (
-    FallbackWordAligner,
     TranscriptWordAligner,
+    WhisperWordAligner,
+    create_word_aligner,
     words_from_transcript,
 )
 from castclipes.config import Settings
@@ -72,18 +73,17 @@ def test_words_from_transcript_interpolates_and_uses_real_words():
     assert all(a.end <= b.start + 1e-6 for a, b in itertools.pairwise(words[:4]))
 
 
-def test_fallback_aligner_uses_next_when_first_fails_or_is_empty(tmp_path):
-    cand = ClipCandidate(100.0, 110.0, "t", 0.9)
+def test_whisper_mode_never_uses_youtube_words(tmp_path, monkeypatch):
+    aligner = create_word_aligner(Settings(short_captions_whisper=True))
+    assert isinstance(aligner, WhisperWordAligner)
 
-    class Boom:
-        def align(self, *a): raise ImportError("sem whisper")
+    def fail(*args):
+        raise RuntimeError("erro ao transcrever")
 
-    class Empty:
-        def align(self, *a): return []
-
-    aligner = FallbackWordAligner(Boom(), Empty(), TranscriptWordAligner())
-    assert len(aligner.align(tmp_path / "x.mp4", cand, _transcript())) == 5
-    assert FallbackWordAligner(Boom()).align(tmp_path / "x.mp4", cand, _transcript()) == []
+    monkeypatch.setattr(WhisperWordAligner, "align", fail)
+    with pytest.raises(RuntimeError, match="erro ao transcrever"):
+        aligner.align(tmp_path / "x.mp4", ClipCandidate(100, 110, "t", 0.9), _transcript())
+    assert isinstance(create_word_aligner(Settings(short_captions_whisper=False)), TranscriptWordAligner)
 
 
 # ---------- composição vertical ----------
