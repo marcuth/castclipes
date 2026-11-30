@@ -76,7 +76,7 @@ class ThreadsTokenManager:
         try:
             data = json.loads(self._path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
-                raise ValueError("estado inválido")
+                raise TypeError("estado inválido")
             if (
                 data.get("initial_fingerprint")
                 and data["initial_fingerprint"] != self._initial_fingerprint
