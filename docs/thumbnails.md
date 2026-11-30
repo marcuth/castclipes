@@ -38,7 +38,11 @@ A nota total é `(0,45·enquadramento + 0,35·limpeza + 0,20·nitidez) × exposi
 
 Os frames abaixo de nota 0,2 são rejeitados: nesse caso o corte sai **sem thumbnail**.
 
-> Os limiares de `scoring.py` são pontos de partida e **ainda não foram calibrados** com frames reais das lives. Ajuste depois de ver resultados.
+### Calibração observacional (2026-11-30)
+
+Uma amostra de 72 frames de seis cortes longos locais teve 70 frames com rosto utilizável; todos os 70 passaram de 0,2 (menor nota positiva: 0,347). Os dois restantes não tiveram rosto detectável e receberam nota zero. Por isso, mantivemos o limite em 0,2: elevar o valor rejeitaria frames com rosto sem evidência rotulada de que sejam ruins. A revisão visual das seis thumbnails finais encontrou frames naturais, mas alguns com os olhos fechados ou baixos. O score ainda não mede expressão nem abertura dos olhos.
+
+Esta é uma verificação pequena e observacional, não uma calibração validada: faltam exemplos rotulados de bons e maus frames, em diferentes lives e condições. Não ajuste os pesos nem o limite sem esse conjunto de referência.
 
 ## 4 e 5. Composição (`layout.py`)
 

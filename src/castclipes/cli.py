@@ -8,6 +8,22 @@ import time
 from .config import Settings
 
 
+class RedactSecretsFilter(logging.Filter):
+    """Remove credential query parameters from third-party HTTP log messages."""
+
+    _credential_query = re.compile(
+        r"(?i)([?&](?:access_token|fb_exchange_token|client_secret)=)[^&\s]+"
+    )
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        redacted = self._credential_query.sub(r"\1[REDACTED]", message)
+        if redacted != message:
+            record.msg = redacted
+            record.args = ()
+        return True
+
+
 def _video_id(value: str) -> str:
     match = re.search(r"(?:v=|youtu\.be/|/live/|/shorts/)([\w-]{11})", value)
     return match.group(1) if match else value
@@ -33,6 +49,8 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(
         level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(RedactSecretsFilter())
 
     if args.command == "resolve-channel":
         from .downloader import VideoDownloader
